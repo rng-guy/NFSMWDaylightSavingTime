@@ -42,13 +42,15 @@ using MemoryTools::AsFunction;
 
 // Auxiliary functions ------------------------------------------------------------------------------------------------------------------------------
 
-[[nodiscard]] float __cdecl GetTimeScale()
+[[nodiscard]] float __stdcall GetScaledTimeDelta(const float dT)
 {
 	const auto IsPaused = AsFunction<bool __cdecl ()>(0x468390);
 	if (IsPaused()) return 0.f; // do not progress time of day
 
 	const address simSystem = AsReference<address>(0x9885E0);
-	return (simSystem) ? AsReference<float>(simSystem + 0x24) : 1.f;
+	if (not simSystem) return dT; // unknown time scale
+
+	return AsReference<float>(simSystem + 0x24) * dT;
 }
 
 
@@ -62,8 +64,10 @@ ASSEMBLY_DETOUR(TimeOfDayUpdate, /* begin = */ 0x7693AF, /* end = */ 0x7693B6)
 {
 	__asm
 	{
-		call GetTimeScale
-		fmulp st(1), st(0)
+		sub esp, 0x4
+
+		fstp dword ptr [esp] // dT
+		call GetScaledTimeDelta
 
 		mov ecx, dword ptr [esi + 0x4] // restore value
 
@@ -87,8 +91,8 @@ BOOL WINAPI DllMain
 	const DWORD     fdwReason,
 	const LPVOID    lpvReserved
 ) {
-	if (fdwReason != DLL_PROCESS_ATTACH)             return true;
-	if (not MemoryTools::AssertEntryPoint(0x7C4040)) return false;
+	if (fdwReason != DLL_PROCESS_ATTACH)         return true;
+	if (not MemoryTools::IsEntryPoint(0x7C4040)) return false;
 
 	PATCH_ASSEMBLY_DETOUR(TimeOfDayUpdate);
 

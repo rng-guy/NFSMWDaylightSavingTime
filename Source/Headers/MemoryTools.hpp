@@ -175,7 +175,7 @@ namespace MemoryTools
 
 
 
-	[[nodiscard]] inline bool AssertEntryPoint(const address expected)
+	[[nodiscard]] inline bool IsEntryPoint(const address expected)
 	{
 		if (GetEntryPoint() == expected) return true;
 
@@ -284,8 +284,9 @@ namespace MemoryTools
 
 				constexpr byte jmpOpcode = 0xE9; // jmp near, relative
 
-				const address   jmpOperand = target + sizeof(byte);
-				const ptrdiff_t jmpOffset  = jmpTarget - (jmpOperand + sizeof(ptrdiff_t));
+				const address   jmpOperand = target     + sizeof(byte);
+				const address   jmpEnd     = jmpOperand + sizeof(ptrdiff_t);
+				const ptrdiff_t jmpOffset  = jmpTarget  - jmpEnd; // bytes
 
 				std::memcpy(AsPointer<void>(target),     &jmpOpcode, sizeof(byte));
 				std::memcpy(AsPointer<void>(jmpOperand), &jmpOffset, sizeof(ptrdiff_t));
@@ -386,7 +387,7 @@ namespace MemoryTools
 
 			const address   callOperand   = target      + sizeof(byte);
 			const address   callEnd       = callOperand + sizeof(ptrdiff_t);
-			const ptrdiff_t newCallOffset = newCallTarget - callEnd;
+			const ptrdiff_t newCallOffset = newCallTarget - callEnd; // bytes
 
 			oldCallTarget = callEnd + CopyAs<ptrdiff_t>(callOperand);
 
